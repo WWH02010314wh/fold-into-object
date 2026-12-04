@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f2e8">
+  <title>折面成物 · S14 程序题</title>
+  <link rel="stylesheet" href="styles.css?v=steps">
+  <script defer src="models.js"></script>
+  <script defer src="geometry.js?v=steps"></script>
+  <script defer src="bank.js?v=steps"></script>
+  <script defer src="view.js?v=steps"></script>
+  <script defer src="game.js?v=steps"></script>
+</head>
+<body>
+  <header class="site-head">
+    <div class="width head-inner">
+      <div class="brand"><span class="mark" aria-hidden="true"></span>最强大脑 S14 <span class="brand-divider"></span><span class="brand-context">空间推理</span></div>
+      <button class="text-button" id="open-help" type="button">折痕说明与样题</button>
+    </div>
+  </header>
+  <main class="width">
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <h1 id="title">折面成物<span aria-hidden="true">.</span></h1>
+        <p>观察展开图，播放折叠动画验证你的判断。</p>
+      </div>
+      <button class="outline-button" id="open-library" type="button">题库 <span id="bank-size">48</span></button>
+    </section>
+    <div class="question-bar">
+      <div class="filters" aria-label="题目类型">
+        <button type="button" data-filter="all" aria-pressed="true">全部</button>
+        <button type="button" data-filter="color" aria-pressed="false">彩色</button>
+        <button type="button" data-filter="mono" aria-pressed="false">单色</button>
+      </div>
+      <div class="question-nav">
+        <button class="arrow-button" id="prev" type="button" aria-label="上一题">←</button>
+        <span id="position" aria-live="polite">01 <span>/ 48</span></span>
+        <button class="arrow-button" id="next" type="button" aria-label="下一题">→</button>
+      </div>
+    </div>
+    <div class="workspace">
+      <section class="panel" aria-labelledby="drawing-title">
+        <div class="panel-head">
+          <h2 id="drawing-title">展开图</h2>
+          <button class="small-button" id="rotate-net" type="button">旋转 90°</button>
+        </div>
+        <div class="drawing-area">
+          <canvas id="net-canvas" role="img" aria-label="本题的展开图"></canvas>
+        </div>
+        <div class="panel-footer drawing-footer">
+          <div class="legend"><span><i class="cut"></i>裁切边</span><span><i class="ridge"></i>山折</span><span><i class="valley"></i>谷折</span></div>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="fold-title">
+        <div class="panel-head">
+          <h2 id="fold-title">折叠验证</h2>
+          <div class="fold-tools">
+            <div class="step-controls" aria-label="逐步折叠">
+              <button class="small-button" id="prev-step" type="button" title="上一折" aria-label="上一折" disabled>−</button>
+              <span id="fold-step">0 / 32 折</span>
+              <button class="small-button" id="next-step" type="button" title="下一折" aria-label="下一折">+</button>
+            </div>
+            <button class="small-button" id="reset-view" type="button" disabled>复位视角</button>
+          </div>
+        </div>
+        <div class="drawing-area animation-area">
+          <canvas id="fold-canvas" role="img" aria-label="从展开图折成立体模型的动画"></canvas>
+        </div>
+        <div class="panel-footer playback">
+          <button class="primary-button" id="play-fold" type="button">播放折叠</button>
+          <div class="scrub">
+            <label class="visually-hidden" for="fold-range">折叠进度</label>
+            <input id="fold-range" type="range" min="0" max="1000" value="0">
+            <span class="percent" id="fold-percent" aria-hidden="true">0%</span>
+          </div>
+          <button class="small-button" id="back-to-flat" type="button" disabled>回到展开</button>
+        </div>
+      </section>
+      <div class="model-result" id="model-result" aria-live="polite" hidden>
+        <strong id="model-name"></strong><p id="model-clue"></p><span>拖动模型可换角度</span>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="help-dialog">
+    <div class="dialog-head"><h2>折痕说明与样题</h2><form method="dialog"><button class="arrow-button" aria-label="关闭" value="close">×</button></form></div>
+    <div class="help-body">
+      <p>从印刷面看，橙色长虚线向下折，形成凸出的山脊。蓝色短虚线向上折，形成凹进去的谷。实线是裁切边。</p>
+      <p>播放时，每次只沿高亮折痕折一组相连面片。用「上一折」和「下一折」逐步核对，也可以拖动进度条。</p>
+      <p>程序按无厚度面片验证每一折的完整转动过程。相邻边可以接触。</p>
+      <button class="outline-button" id="open-sample" type="button">打开工具箱教学样题</button>
+    </div>
+  </dialog>
+  <dialog id="library-dialog">
+    <div class="dialog-head"><h2>题库</h2><form method="dialog"><button class="arrow-button" aria-label="关闭" value="close">×</button></form></div>
+    <div class="library-body" id="library-content"></div>
+  </dialog>
+</body>
+</html>
