@@ -4,23 +4,21 @@
     'sofa','chimney','service','truck','slr','jukebox','armchair','watchtower','antenna','bus',
     'camcorder','vending','chaise','gate','crawler','pickup'];
   const byId=new Map(FoldModels.items.map(model=>[model.id,model]));
-  const questions=['color','mono'].flatMap((type,difficulty)=>order.map((id,i)=>({
-    model:byId.get(id),type,number:i+1+difficulty*order.length,net:FoldBank[id][difficulty],
+  const questions=[0,1].flatMap(variant=>order.map((id,i)=>({
+    model:byId.get(id),number:i+1+variant*order.length,net:FoldBank[id][variant],
   })));
-  const sample={model:byId.get('toolbox'),type:'sample',net:FoldBank.toolbox[0]};
+  const sample={model:byId.get('toolbox'),net:FoldBank.toolbox[0]};
   const els=Object.fromEntries([...document.querySelectorAll('[id]')].map(el=>[el.id,el]));
   const viewer=els.viewer;
   const netCanvas=els['net-canvas'];
   const allSheets=[...questions,sample];
-  const filters=[...document.querySelectorAll('[data-filter]')];
   const stepDuration=390;
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   const foldCanvas=els['fold-canvas'];
   const scrub=els['fold-range'];
-  let displayed=allSheets,viewerList=allSheets,index=0,current=questions[0],mode='net';
+  let index=0,current=questions[0],mode='net';
   let zoom=1,netYaw=0,netPitch=0,pan=[0,0];
   const pointers=new Map();
-  const typeText={color:'彩色',mono:'单色',sample:'样题'};
   function questionTitle(q){return q===sample?'教学样题':'第 '+String(q.number).padStart(2,'0')+' 题';}
   function selectTile(question){
     for(const tile of tiles) tile.button.classList.toggle('is-selected',tile.question===question);
@@ -29,8 +27,7 @@
     const button=document.createElement('button');
     button.className='board-tile';
     button.type='button';
-    button.dataset.type=question.type;
-    const name=questionTitle(question)+' '+(question===sample?'':'· '+typeText[question.type]+' ')+'展开图';
+    const name=questionTitle(question)+' 展开图';
     button.setAttribute('aria-label',name);
     button.title=name;
     const canvas=document.createElement('canvas');
@@ -49,33 +46,23 @@
     return {question,button,canvas};
   });
   function renderBoard(){
-    for(const {question,button,canvas} of tiles){
-      if(button.hidden) continue;
-      V.drawNet(canvas,V.surface(question.model,question.net.mode),question.net,0,1,question.type==='mono');
+    for(const {question,canvas} of tiles){
+      V.drawNet(canvas,V.surface(question.model,question.net.mode),question.net);
     }
-  }
-  function filterBoard(filter){
-    displayed=filter==='all'?allSheets:allSheets.filter(q=>q.type===filter);
-    for(const button of filters) button.setAttribute('aria-pressed',String(button.dataset.filter===filter));
-    for(const tile of tiles) tile.button.hidden=!displayed.includes(tile.question);
-    els['board-count'].textContent=displayed.length+' 张';
-    renderBoard();
   }
   let rotation=0,foldRotation=0,progress=0,yaw=0,pitch=0,drag=null,frame=0;
 
   function surface(){return V.surface(current.model,current.net.mode);}
   function renderNet(){
     if(!viewer.open||mode!=='net') return;
-    const mono=current.type==='mono';
-    if(netYaw===0&&netPitch===0) V.drawNet(netCanvas,surface(),current.net,rotation,zoom,mono,pan);
-    else V.drawModel(netCanvas,surface(),{yaw:netYaw,pitch:netPitch,net:current.net,progress:0,rotation,mono,flat:true,zoom,pan});
+    if(netYaw===0&&netPitch===0) V.drawNet(netCanvas,surface(),current.net,rotation,zoom,pan);
+    else V.drawModel(netCanvas,surface(),{yaw:netYaw,pitch:netPitch,net:current.net,progress:0,rotation,flat:true,zoom,pan});
   }
   function renderFold(){
     if(!viewer.open||mode!=='fold') return;
-    const mono=current.type==='mono';
-    if(progress===0) V.drawNet(foldCanvas,surface(),current.net,foldRotation,1,mono);
+    if(progress===0) V.drawNet(foldCanvas,surface(),current.net,foldRotation);
     else V.drawModel(foldCanvas,surface(),{
-      yaw,pitch,net:current.net,progress,rotation:foldRotation,mono,
+      yaw,pitch,net:current.net,progress,rotation:foldRotation,
     });
   }
   function syncPlayback(){
@@ -144,9 +131,9 @@
     resetPose();
     selectTile(question);
     els.prev.disabled=index===0;
-    els.next.disabled=index===viewerList.length-1;
+    els.next.disabled=index===allSheets.length-1;
     const label=questionTitle(question);
-    els['viewer-title'].textContent=question===sample?label:label+' · '+typeText[question.type];
+    els['viewer-title'].textContent=label;
     netCanvas.setAttribute('aria-label',label+'可旋转的展开图');
     els['model-result'].hidden=true;
     foldCanvas.setAttribute('aria-label','从展开图折成立体模型的动画');
@@ -156,16 +143,15 @@
   }
   function openViewer(question){
     if(viewer.open) return;
-    viewerList=displayed.includes(question)?displayed:[question];
-    index=viewerList.indexOf(question);
+    index=allSheets.indexOf(question);
     viewer.showModal();
     setMode('net');
     showQuestion(question);
   }
   function go(next){
-    if(next<0||next>=viewerList.length) return;
+    if(next<0||next>=allSheets.length) return;
     index=next;
-    showQuestion(viewerList[index]);
+    showQuestion(allSheets[index]);
   }
   function setMode(next){
     stop();
@@ -208,7 +194,6 @@
     const step=direction>0?Math.floor(live+1e-8)+1:Math.ceil(live-1e-8)-1;
     playTo(Math.max(0,Math.min(count,step))/count);
   }
-  for(const button of filters) button.addEventListener('click',()=>filterBoard(button.dataset.filter));
   els.prev.addEventListener('click',()=>go(index-1));
   els.next.addEventListener('click',()=>go(index+1));
   els['show-net'].addEventListener('click',()=>setMode('net'));
@@ -318,5 +303,6 @@
   viewObserver.observe(foldCanvas);
   const boardObserver=new ResizeObserver(renderBoard);
   boardObserver.observe(els['board-grid']);
-  filterBoard('all');
+  els['board-count'].textContent=allSheets.length+' 张';
+  renderBoard();
 })();

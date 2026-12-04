@@ -1,12 +1,15 @@
 (function () {
   const G=FoldGeometry;
   const surfaceCache=new Map();
-  const warm='#f9f3e5';
-  const gray='#b4bdad';
   const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
   const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
   const css=c=>'rgb('+c.map(v=>Math.round(v*255)).join(',')+')';
-  const color=(s,tone,mono)=>rgb(mono?gray:FoldModels.families[s.model.family].palette[tone]);
+  const paper=rgb(FoldModels.paperColor);
+  const shadow=rgb('#51493e');
+  const outline='#4e483f';
+  const crease='#62594e';
+  const activeCrease=rgb('#373129');
+  const lineRules=[['cut',outline,[],1.1],['ridge',crease,[6,3],1.15],['valley',crease,[2,3],1.15]];
 
   function surface(model,mode=0){
     const id=model.id+'/'+mode;
@@ -32,65 +35,6 @@
     ctx.closePath();
   }
 
-  function detailShapes(mark){
-    const rect=(x,y,w,h,c)=>({c,pts:[[x,y],[x+w,y],[x+w,y+h],[x,y+h]]});
-    const ellipse=(x,y,w,h,c)=>({c,pts:Array.from({length:30},(_,i)=>{
-      const angle=2*Math.PI*i/30;
-      return [x+Math.cos(angle)*w,y+Math.sin(angle)*h];
-    })});
-    switch(mark.style){
-      case 'lens':
-        return [ellipse(0,0,.5,.5,'#a3a292'),ellipse(0,0,.43,.43,'#273d44'),
-          ellipse(0,0,.34,.34,'#172a31'),ellipse(-.12,.13,.095,.06,'#819e96')];
-      case 'wheel':
-        return [ellipse(0,0,.5,.5,'#333e40'),ellipse(0,0,.31,.31,'#b5a895'),ellipse(0,0,.14,.14,'#727a72')];
-      case 'robot':
-        return [rect(-.5,-.5,1,1,'#293e42'),rect(-.31,-.16,.17,.32,'#d8d3a5'),rect(.14,-.16,.17,.32,'#d8d3a5')];
-      case 'controls':
-        return [rect(-.5,-.5,1,1,'#4e5d59'),ellipse(-.26,.03,.13,.24,'#d67c56'),
-          ellipse(.08,.07,.071,.14,'#efc78c'),ellipse(.29,-.14,.067,.13,'#e8d7a7')];
-      case 'bus':
-        return [rect(-.5,-.5,1,1,'#40575a'),...[-.45,-.12,.21].map(x=>rect(x,-.29,.24,.58,'#80918a'))];
-      case 'vending':
-        return [rect(-.5,-.5,1,1,'#3c5255'),...[-.29,0,.29].flatMap((y,i)=>
-          [-.31,-.045,.22].map((x,j)=>rect(x,y-.084,.145,.168,['#d1a377','#a6a97f','#d5c39c'][(i+j)%3])))];
-      default:
-        return [rect(-.5,-.5,1,1,'#344a50'),rect(-.37,.14,.63,.17,'#819895')];
-    }
-  }
-  function clip(points,axis,limit,sign){
-    const kept=[];
-    for(let i=0;i<points.length;i++){
-      const a=points[(i+points.length-1)%points.length],b=points[i];
-      const va=(a[axis]-limit)*sign,vb=(b[axis]-limit)*sign;
-      if((va<0)!==(vb<0)) kept.push(G.add(a,G.mul(G.sub(b,a),va/(va-vb))));
-      if(vb>=0) kept.push(b);
-    }
-    return kept;
-  }
-  function decals(s){
-    if(s.decals) return s.decals;
-    const result=[];
-    for(const mark of s.model.marks){
-      const direction=G.axes.find(axis=>axis.id===mark.normal);
-      const {u,v,n,axis}=direction;
-      for(const face of s.faces){
-        if(face.axis!==direction||face.p[axis]!==mark.center[axis]) continue;
-        const corners=face.corners.map(p=>[G.dot(G.sub(p,mark.center),u),G.dot(G.sub(p,mark.center),v)]);
-        const [x0,y0,x1,y1]=G.box2(corners);
-        for(const [layer,{c,pts}] of detailShapes(mark).entries()){
-          let polygon=pts.map(([x,y])=>[x*mark.width,y*mark.height]);
-          for(const [a,limit,sign] of [[0,x0,1],[0,x1,-1],[1,y0,1],[1,y1,-1]]) polygon=clip(polygon,a,limit,sign);
-          if(polygon.length<3) continue;
-          const points=polygon.map(([x,y])=>G.add(mark.center,G.add(G.mul(u,x),G.mul(v,y))));
-          result.push({group:face.group,points,n,c,layer});
-        }
-      }
-    }
-    s.decals=result;
-    return result;
-  }
-
   function flatLayout(s,net,w,h,rotation){
     const [l,b,r,t]=G.bounds(s,net);
     const pad=Math.min(36,w*.065);
@@ -99,7 +43,7 @@
     const size=rotation%2?[t-b,r-l]:[r-l,t-b];
     return {cx:(l+r)/2,cy:(b+t)/2,pad,rotation,scale:fit(...size)};
   }
-  function drawNet(canvas,s,net,rotation=0,zoom=1,mono=false,pan=[0,0]){
+  function drawNet(canvas,s,net,rotation=0,zoom=1,pan=[0,0]){
     const frame=canvasFrame(canvas);
     if(!frame) return;
     const {ctx,w,h}=frame, layout=flatLayout(s,net,w,h,rotation);
@@ -110,22 +54,10 @@
       return [w/2+u*scale+pan[0],h/2-v*scale+pan[1]];
     };
     const facePoint=(id,p)=>transform(G.point2(s.groups[id],net.p[id],p));
-    for(const tone of [0,1,2,3,4,5]){
-      const faces=mono?s.faces:s.faces.filter(face=>face.tone===tone);
-      ctx.beginPath();
-      for(const face of faces) trace(ctx,face.corners.map(p=>facePoint(face.group,p)));
-      ctx.fillStyle=css(mix(color(s,tone,mono),rgb(warm),mono?.66:.26));
-      ctx.fill();
-      if(mono) break;
-    }
-    if(!mono){
-      for(const mark of decals(s)){
-        ctx.fillStyle=css(mix(rgb(mark.c),rgb(warm),.15));
-        ctx.beginPath();
-        trace(ctx,mark.points.map(p=>facePoint(mark.group,p)));
-        ctx.fill();
-      }
-    }
+    ctx.beginPath();
+    for(const face of s.faces) trace(ctx,face.corners.map(p=>facePoint(face.group,p)));
+    ctx.fillStyle=css(paper);
+    ctx.fill();
     const paths={cut:[],ridge:[],valley:[]};
     for(const edge of s.edges){
       const type=G.seamType(s,net,edge);
@@ -161,8 +93,7 @@
       return merged;
     }
     ctx.lineJoin='round';
-    const rules=[['cut','#35423b',[],1.12],['ridge','#a84e2f',[5,3],1.3],['valley','#2c6274',[2,3],1.4]];
-    for(const [type,ink,dash,width] of rules){
+    for(const [type,ink,dash,width] of lineRules){
       ctx.strokeStyle=ink;
       ctx.setLineDash(dash);
       ctx.lineWidth=width;
@@ -287,7 +218,7 @@
   }
 
   function drawModel(canvas,s,settings={}){
-    const {mono=false,yaw=0,pitch=0,net,progress=1,rotation=0,flat=false,zoom=1,pan=[0,0]}=settings;
+    const {yaw=0,pitch=0,net,progress=1,rotation=0,flat=false,zoom=1,pan=[0,0]}=settings;
     const frame=canvasFrame(canvas);
     if(!frame) return;
     const {w,h,ctx}=frame;
@@ -307,7 +238,6 @@
     const shape=s.faces.map(face=>({
       n:f.normal(s.groups[face.group]),
       points:face.corners.map(p=>toView(project(face.group,p))),
-      base:color(s,face.tone,mono),
     }));
     const extents=shape.flatMap(face=>face.points);
     const [x0,y0,x1,y1]=G.box2(extents);
@@ -329,26 +259,19 @@
       ctx.fillRect(-1,-1,2,2);
       ctx.restore();
     }
-    if(!mono) for(const mark of decals(s)){
-      const n=f.normal(s.groups[mark.group]);
-      const points=mark.points.map(p=>toView(G.add(project(mark.group,p),G.mul(n,.012*(mark.layer+1)))));
-      shape.push({n,points,base:rgb(mark.c),decal:true});
-    }
     const polys=[];
     for(const face of shape){
       const facing=G.dot(direction,face.n);
-      if(facing<=.0001&&face.decal) continue;
       const illumination=G.dot(facing>=0?face.n:G.mul(face.n,-1),light);
-      const brightness=mono?.035+illumination*.41:.12+illumination*.21;
-      const base=facing>=0?face.base:mix(face.base,rgb('#dad6c3'),.72);
-      const shaded=brightness>0?mix(base,[1,1,1],brightness):mix(base,rgb('#273934'),-brightness);
-      const c=mix(mix(base,rgb(warm),face.decal?.15:mono?.66:.26),shaded,Math.min(1,progress*2));
+      const brightness=.04+illumination*.41;
+      const shaded=brightness>0?mix(paper,[1,1,1],brightness):mix(paper,shadow,-brightness);
+      const c=mix(paper,shaded,Math.min(1,progress*2));
       const points=face.points.map(toPixel);
       polys.push({points,c,depth:points.reduce((sum,p)=>sum+p[2],0)/points.length});
     }
     const lines=[];
     if(progress<.78||active!==undefined){
-      const ink={cut:rgb('#35423b'),ridge:rgb('#a84e2f'),valley:rgb('#2c6274')};
+      const cutInk=rgb(outline),creaseInk=rgb(crease);
       for(const edge of s.edges){
         const seam=G.seamType(s,net,edge);
         if(seam==='flat') continue;
@@ -367,8 +290,7 @@
           if(facing<=0&&!highlighted&&!flat) continue;
           const offset=G.mul(normal,facing<0?-.018:.018);
           const [a,b]=[edge.a,edge.b].map(p=>toPixel(toView(G.add(project(face.group,p),offset))));
-          const paper=mix(color(s,face.tone,mono),rgb(warm),mono?.66:.26);
-          const c=highlighted?rgb('#a2371a'):mix(paper,ink[type],Math.min(1,(.78-progress)/.42));
+          const c=highlighted?activeCrease:mix(paper,type==='cut'?cutInk:creaseInk,Math.min(1,(.78-progress)/.42));
           if(type==='cut') lines.push({a,b,c});
           else if(highlighted){
             const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy)||1;
@@ -380,7 +302,7 @@
           else{
             const d=G.sub(b,a);
             const length=Math.hypot(d[0],d[1]);
-            const stroke=type==='ridge'?5:2;
+            const stroke=type==='ridge'?6:2;
             for(let start=0;start<length;start+=stroke+3){
               lines.push({a:G.add(a,G.mul(d,start/length)),b:G.add(a,G.mul(d,Math.min(start+stroke,length)/length)),c});
             }

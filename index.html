@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f2e8">
   <title>折面成物 · S14 程序题</title>
-  <link rel="stylesheet" href="styles.css?v=board">
-  <script defer src="models.js"></script>
-  <script defer src="geometry.js?v=board"></script>
-  <script defer src="bank.js?v=board"></script>
-  <script defer src="view.js?v=board"></script>
-  <script defer src="game.js?v=board"></script>
+  <link rel="stylesheet" href="styles.css?v=paper">
+  <script defer src="models.js?v=paper"></script>
+  <script defer src="geometry.js?v=paper"></script>
+  <script defer src="bank.js?v=paper"></script>
+  <script defer src="view.js?v=paper"></script>
+  <script defer src="game.js?v=paper"></script>
 </head>
 <body>
   <header class="site-head">
@@ -24,11 +24,6 @@
       <div>
         <h1 id="title">折面成物<span aria-hidden="true">.</span></h1>
         <p>展开图总览 <span aria-hidden="true">·</span> <span id="board-count">49 张</span></p>
-      </div>
-      <div class="filters" aria-label="筛选展开图">
-        <button type="button" data-filter="all" aria-pressed="true">全部</button>
-        <button type="button" data-filter="color" aria-pressed="false">彩色</button>
-        <button type="button" data-filter="mono" aria-pressed="false">单色</button>
       </div>
     </section>
     <section class="board" aria-label="展开图总览">
@@ -99,7 +94,7 @@
     <div class="dialog-head"><h2>折痕说明与样题</h2><form method="dialog"><button class="arrow-button" aria-label="关闭" value="close">×</button></form></div>
     <div class="help-body">
       <p>双击展开图打开大图，触屏轻点即可。拖动转动纸面，用滚轮、双指捏合或「＋」「－」缩放。按住 Shift 拖动可以平移。</p>
-      <p>从印刷面看，橙色长虚线向下折，形成凸出的山脊。蓝色短虚线向上折，形成凹进去的谷。实线是裁切边。</p>
+      <p>从纸面正面看，长虚线是山折，折出凸起。短虚线是谷折，折出凹槽。实线是裁切边。</p>
       <p>播放时，每次只沿高亮折痕折一组相连面片。用「上一折」和「下一折」逐步核对，也可以拖动进度条。</p>
       <p>程序按无厚度面片验证每一折的完整转动过程。相邻边可以接触。</p>
       <button class="outline-button" id="open-sample" type="button">打开工具箱教学样题</button>

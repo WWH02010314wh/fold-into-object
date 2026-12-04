@@ -146,7 +146,7 @@
     B(7,5,2,2,2,2,dark), B(2,7,2,7,1,2,dark),
   ],[art('z+',[5.5,3.5,6],2.5,0.8,'window')]);
 
-  const data = { families, items };
+  const data = { families, items, paperColor:'#f1e7d1' };
   if (typeof module === 'undefined') globalThis.FoldModels = data;
   else module.exports = data;
 })();
