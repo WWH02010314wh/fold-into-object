@@ -9,19 +9,69 @@
   })));
   const sample={model:byId.get('toolbox'),type:'sample',net:FoldBank.toolbox[0]};
   const els=Object.fromEntries([...document.querySelectorAll('[id]')].map(el=>[el.id,el]));
+  const viewer=els.viewer;
+  const netCanvas=els['net-canvas'];
+  const allSheets=[...questions,sample];
   const filters=[...document.querySelectorAll('[data-filter]')];
   const stepDuration=390;
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   const foldCanvas=els['fold-canvas'];
   const scrub=els['fold-range'];
-  let filter='all',list=questions,index=0,current=questions[0];
+  let displayed=allSheets,viewerList=allSheets,index=0,current=questions[0],mode='net';
+  let zoom=1,netYaw=0,netPitch=0,pan=[0,0];
+  const pointers=new Map();
+  const typeText={color:'彩色',mono:'单色',sample:'样题'};
+  function questionTitle(q){return q===sample?'教学样题':'第 '+String(q.number).padStart(2,'0')+' 题';}
+  function selectTile(question){
+    for(const tile of tiles) tile.button.classList.toggle('is-selected',tile.question===question);
+  }
+  const tiles=allSheets.map(question=>{
+    const button=document.createElement('button');
+    button.className='board-tile';
+    button.type='button';
+    button.dataset.type=question.type;
+    const name=questionTitle(question)+' '+(question===sample?'':'· '+typeText[question.type]+' ')+'展开图';
+    button.setAttribute('aria-label',name);
+    button.title=name;
+    const canvas=document.createElement('canvas');
+    canvas.setAttribute('aria-hidden','true');
+    const label=document.createElement('span');
+    label.className='board-number';
+    label.textContent=question===sample?'样':String(question.number).padStart(2,'0');
+    label.setAttribute('aria-hidden','true');
+    button.append(canvas,label);
+    button.addEventListener('click',event=>{
+      selectTile(question);
+      if(event.detail===0||event.pointerType==='touch'||matchMedia('(pointer: coarse)').matches) openViewer(question);
+    });
+    button.addEventListener('dblclick',()=>openViewer(question));
+    els['board-grid'].append(button);
+    return {question,button,canvas};
+  });
+  function renderBoard(){
+    for(const {question,button,canvas} of tiles){
+      if(button.hidden) continue;
+      V.drawNet(canvas,V.surface(question.model,question.net.mode),question.net,0,1,question.type==='mono');
+    }
+  }
+  function filterBoard(filter){
+    displayed=filter==='all'?allSheets:allSheets.filter(q=>q.type===filter);
+    for(const button of filters) button.setAttribute('aria-pressed',String(button.dataset.filter===filter));
+    for(const tile of tiles) tile.button.hidden=!displayed.includes(tile.question);
+    els['board-count'].textContent=displayed.length+' 张';
+    renderBoard();
+  }
   let rotation=0,foldRotation=0,progress=0,yaw=0,pitch=0,drag=null,frame=0;
 
   function surface(){return V.surface(current.model,current.net.mode);}
   function renderNet(){
-    V.drawNet(els['net-canvas'],surface(),current.net,rotation,1,current.type==='mono');
+    if(!viewer.open||mode!=='net') return;
+    const mono=current.type==='mono';
+    if(netYaw===0&&netPitch===0) V.drawNet(netCanvas,surface(),current.net,rotation,zoom,mono,pan);
+    else V.drawModel(netCanvas,surface(),{yaw:netYaw,pitch:netPitch,net:current.net,progress:0,rotation,mono,flat:true,zoom,pan});
   }
   function renderFold(){
+    if(!viewer.open||mode!=='fold') return;
     const mono=current.type==='mono';
     if(progress===0) V.drawNet(foldCanvas,surface(),current.net,foldRotation,1,mono);
     else V.drawModel(foldCanvas,surface(),{
@@ -69,37 +119,64 @@
     pitch=0;
     drag=null;
   }
+  function resetInspection(){
+    zoom=1;
+    netYaw=netPitch=0;
+    pan=[0,0];
+    pointers.clear();
+    rotation=0;
+    syncZoom();
+  }
+  function syncZoom(){
+    els['zoom-level'].textContent=Math.round(zoom*100)+'%';
+    els['zoom-out'].disabled=zoom<=.6;
+    els['zoom-in'].disabled=zoom>=3;
+  }
+  function adjustZoom(next){
+    zoom=Math.min(3,Math.max(.6,next));
+    syncZoom();
+    renderNet();
+  }
   function showQuestion(question){
     stop();
     current=question;
-    rotation=0;
+    resetInspection();
     resetPose();
-    const isSample=question===sample;
-    els.prev.disabled=isSample?false:index===0;
-    els.next.disabled=isSample||index===list.length-1;
-    els.prev.setAttribute('aria-label',isSample?'返回刚才的题目':'上一题');
-    if(isSample) els.position.textContent='教学样题';
-    else els.position.replaceChildren(document.createTextNode(String(question.number).padStart(2,'0')+' '),
-      Object.assign(document.createElement('span'),{textContent:'/ '+questions.length}));
-    const label=isSample?'教学样题':('题库第 '+question.number+' 题');
-    els.position.title=label;
-    els['net-canvas'].setAttribute('aria-label',label+'展开图');
+    selectTile(question);
+    els.prev.disabled=index===0;
+    els.next.disabled=index===viewerList.length-1;
+    const label=questionTitle(question);
+    els['viewer-title'].textContent=question===sample?label:label+' · '+typeText[question.type];
+    netCanvas.setAttribute('aria-label',label+'可旋转的展开图');
     els['model-result'].hidden=true;
     foldCanvas.setAttribute('aria-label','从展开图折成立体模型的动画');
     syncPlayback();
     renderNet();
     renderFold();
   }
-  function go(next){
-    if(next<0||next>=list.length) return;
-    index=next;
-    showQuestion(list[index]);
+  function openViewer(question){
+    if(viewer.open) return;
+    viewerList=displayed.includes(question)?displayed:[question];
+    index=viewerList.indexOf(question);
+    viewer.showModal();
+    setMode('net');
+    showQuestion(question);
   }
-  function changeFilter(next,question){
-    filter=next;
-    list=questions.filter(q=>filter==='all'||filter===q.type);
-    for(const button of filters) button.setAttribute('aria-pressed',String(button.dataset.filter===filter));
-    go(Math.max(0,list.indexOf(question)));
+  function go(next){
+    if(next<0||next>=viewerList.length) return;
+    index=next;
+    showQuestion(viewerList[index]);
+  }
+  function setMode(next){
+    stop();
+    mode=next;
+    els['net-panel'].hidden=mode!=='net';
+    els['fold-panel'].hidden=mode!=='fold';
+    els['show-net'].setAttribute('aria-pressed',String(mode==='net'));
+    els['show-fold'].setAttribute('aria-pressed',String(mode==='fold'));
+    syncPlayback();
+    renderNet();
+    renderFold();
   }
   function playTo(target){
     stop();
@@ -131,56 +208,66 @@
     const step=direction>0?Math.floor(live+1e-8)+1:Math.ceil(live-1e-8)-1;
     playTo(Math.max(0,Math.min(count,step))/count);
   }
-  function openLibrary(){
-    const body=els['library-content'];
-    body.replaceChildren();
-    for(const [type,title,description] of [
-      ['color','彩色题','有色块和表面图案'],
-      ['mono','单色题','同一批模型的另一套展开图'],
-    ]){
-      const section=document.createElement('section');
-      section.className='library-group';
-      const h=document.createElement('h3');
-      h.textContent=title;
-      h.append(Object.assign(document.createElement('span'),{textContent:description}));
-      const grid=document.createElement('div');
-      grid.className='library-grid';
-      for(const q of questions.filter(item=>item.type===type)){
-        const button=document.createElement('button');
-        button.type='button';
-        button.textContent=String(q.number).padStart(2,'0');
-        button.setAttribute('aria-label','第 '+q.number+' 题');
-        if(q===current) button.setAttribute('aria-current','true');
-        button.addEventListener('click',()=>{
-          els['library-dialog'].close();
-          changeFilter(filter==='all'||filter===q.type?filter:q.type,q);
-        });
-        grid.append(button);
-      }
-      section.append(h,grid);
-      body.append(section);
-    }
-    els['library-dialog'].showModal();
-  }
-
-  for(const button of filters) button.addEventListener('click',()=>changeFilter(button.dataset.filter,current));
-  els.prev.addEventListener('click',()=>go(current===sample?index:index-1));
+  for(const button of filters) button.addEventListener('click',()=>filterBoard(button.dataset.filter));
+  els.prev.addEventListener('click',()=>go(index-1));
   els.next.addEventListener('click',()=>go(index+1));
-  els['open-library'].addEventListener('click',openLibrary);
+  els['show-net'].addEventListener('click',()=>setMode('net'));
+  els['show-fold'].addEventListener('click',()=>setMode('fold'));
   els['open-help'].addEventListener('click',()=>els['help-dialog'].showModal());
   els['open-sample'].addEventListener('click',()=>{
     els['help-dialog'].close();
-    showQuestion(sample);
-    els['play-fold'].focus();
+    openViewer(sample);
   });
+  viewer.addEventListener('close',stop);
+  for(const dialog of [viewer,els['help-dialog']]){
+    dialog.addEventListener('click',event=>{if(event.target===dialog) dialog.close();});
+  }
   els['rotate-net'].addEventListener('click',()=>{
     rotation=(rotation+1)%4;
     renderNet();
-    if(progress===0&&!frame){
-      foldRotation=rotation;
-      renderFold();
-    }
+    if(progress===0) foldRotation=rotation;
   });
+  els['reset-net'].addEventListener('click',()=>{
+    resetInspection();
+    if(progress===0) foldRotation=0;
+    renderNet();
+  });
+  els['zoom-in'].addEventListener('click',()=>adjustZoom(zoom+.2));
+  els['zoom-out'].addEventListener('click',()=>adjustZoom(zoom-.2));
+  netCanvas.addEventListener('wheel',event=>{
+    event.preventDefault();
+    adjustZoom(zoom*Math.exp(-event.deltaY*.002));
+  },{passive:false});
+  netCanvas.addEventListener('pointerdown',event=>{
+    if(event.button!==0) return;
+    pointers.set(event.pointerId,[event.clientX,event.clientY]);
+    netCanvas.setPointerCapture(event.pointerId);
+  });
+  netCanvas.addEventListener('pointermove',event=>{
+    const previous=pointers.get(event.pointerId);
+    if(!previous) return;
+    const point=[event.clientX,event.clientY];
+    pointers.set(event.pointerId,point);
+    if(pointers.size===2){
+      const other=[...pointers].find(([id])=>id!==event.pointerId)[1];
+      const before=Math.hypot(...FoldGeometry.sub(previous,other));
+      if(before>0) adjustZoom(zoom*Math.hypot(...FoldGeometry.sub(point,other))/before);
+      return;
+    }
+    if(pointers.size!==1) return;
+    const [dx,dy]=FoldGeometry.sub(point,previous);
+    if(event.shiftKey){
+      pan=[Math.max(-netCanvas.clientWidth*.7,Math.min(netCanvas.clientWidth*.7,pan[0]+dx)),
+        Math.max(-netCanvas.clientHeight*.7,Math.min(netCanvas.clientHeight*.7,pan[1]+dy))];
+    }else{
+      netYaw+=dx*.012;
+      netPitch=Math.max(-1.43,Math.min(1.43,netPitch+dy*.012));
+    }
+    renderNet();
+  });
+  for(const event of ['lostpointercapture','pointercancel'])
+    netCanvas.addEventListener(event,e=>pointers.delete(e.pointerId));
+
   els['play-fold'].addEventListener('click',play);
   els['prev-step'].addEventListener('click',()=>stepBy(-1));
   els['next-step'].addEventListener('click',()=>stepBy(1));
@@ -218,17 +305,18 @@
   foldCanvas.addEventListener('pointercancel',releasePointer);
 
   document.addEventListener('keydown',event=>{
-    if(event.target!==document.body||event.repeat||els['library-dialog'].open||els['help-dialog'].open) return;
-    if(event.code==='Space'){event.preventDefault();play();}
-    if(event.key==='ArrowLeft') els.prev.click();
-    if(event.key==='ArrowRight') els.next.click();
+    if(!viewer.open||event.repeat||event.target.matches('input,button')) return;
+    if(event.code==='Space'&&mode==='fold'){event.preventDefault();play();}
+    if(event.key==='ArrowLeft') go(index-1);
+    if(event.key==='ArrowRight') go(index+1);
   });
-  const observer=new ResizeObserver(()=>{
+  const viewObserver=new ResizeObserver(()=>{
     renderNet();
     renderFold();
   });
-  observer.observe(els['net-canvas']);
-  observer.observe(foldCanvas);
-  els['bank-size'].textContent=questions.length;
-  go(0);
+  viewObserver.observe(netCanvas);
+  viewObserver.observe(foldCanvas);
+  const boardObserver=new ResizeObserver(renderBoard);
+  boardObserver.observe(els['board-grid']);
+  filterBoard('all');
 })();

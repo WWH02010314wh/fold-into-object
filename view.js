@@ -99,7 +99,7 @@
     const size=rotation%2?[t-b,r-l]:[r-l,t-b];
     return {cx:(l+r)/2,cy:(b+t)/2,pad,rotation,scale:fit(...size)};
   }
-  function drawNet(canvas,s,net,rotation=0,zoom=1,mono=false){
+  function drawNet(canvas,s,net,rotation=0,zoom=1,mono=false,pan=[0,0]){
     const frame=canvasFrame(canvas);
     if(!frame) return;
     const {ctx,w,h}=frame, layout=flatLayout(s,net,w,h,rotation);
@@ -107,7 +107,7 @@
     const scale=layout.scale*zoom;
     const transform=([x,y])=>{
       const [u,v]=[[x-cx,y-cy],[cy-y,x-cx],[cx-x,cy-y],[y-cy,cx-x]][layout.rotation];
-      return [w/2+u*scale,h/2-v*scale];
+      return [w/2+u*scale+pan[0],h/2-v*scale+pan[1]];
     };
     const facePoint=(id,p)=>transform(G.point2(s.groups[id],net.p[id],p));
     for(const tone of [0,1,2,3,4,5]){
@@ -287,7 +287,7 @@
   }
 
   function drawModel(canvas,s,settings={}){
-    const {mono=false,yaw=0,pitch=0,net,progress=1,rotation=0}=settings;
+    const {mono=false,yaw=0,pitch=0,net,progress=1,rotation=0,flat=false,zoom=1,pan=[0,0]}=settings;
     const frame=canvasFrame(canvas);
     if(!frame) return;
     const {w,h,ctx}=frame;
@@ -313,8 +313,9 @@
     const [x0,y0,x1,y1]=G.box2(extents);
     const z0=Math.min(...extents.map(p=>p[2])),z1=Math.max(...extents.map(p=>p[2]));
     const mixNumber=(a,b,t)=>a+(b-a)*t;
-    const scale=Math.min(mixNumber(w-layout.pad*2,w*.8,eased)/(x1-x0),mixNumber(h-layout.pad*2,h*.81,eased)/(y1-y0));
-    const toPixel=([x,y,z])=>[w/2+(x-(x0+x1)/2)*scale,h*(.5-.01*eased)-(y-(y0+y1)/2)*scale,
+    const scale=flat?layout.scale*zoom:
+      Math.min(mixNumber(w-layout.pad*2,w*.8,eased)/(x1-x0),mixNumber(h-layout.pad*2,h*.81,eased)/(y1-y0));
+    const toPixel=([x,y,z])=>[w/2+(x-(x0+x1)/2)*scale+pan[0],h*(.5-.01*eased)-(y-(y0+y1)/2)*scale+pan[1],
       -(z-(z1+z0)/2)/Math.max((z1-z0)*.66+0.2,1)];
     if(progress>.75){
       const shadowY=h*.49+(y1-y0)*scale*.47;
@@ -352,7 +353,7 @@
         const seam=G.seamType(s,net,edge);
         if(seam==='flat') continue;
         const [first,second]=edge.faces;
-        const highlighted=seam==='fold'&&active!==undefined&&
+        const highlighted=!flat&&seam==='fold'&&active!==undefined&&
           ((first.group===active&&net.p[active][3]===second.group)||
            (second.group===active&&net.p[active][3]===first.group));
         if(progress>=.78&&!highlighted) continue;
@@ -363,7 +364,7 @@
         for(const face of faces){
           const normal=f.normal(s.groups[face.group]);
           const facing=G.dot(normal,direction);
-          if(facing<=0&&!highlighted) continue;
+          if(facing<=0&&!highlighted&&!flat) continue;
           const offset=G.mul(normal,facing<0?-.018:.018);
           const [a,b]=[edge.a,edge.b].map(p=>toPixel(toView(G.add(project(face.group,p),offset))));
           const paper=mix(color(s,face.tone,mono),rgb(warm),mono?.66:.26);
