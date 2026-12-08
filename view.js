@@ -223,7 +223,7 @@
   }
 
   function drawModel(canvas,s,settings={}){
-    const {yaw=0,pitch=0,net,progress=1,rotation=0,flat=false,zoom=1,pan=[0,0],colored=false}=settings;
+    const {yaw=0,pitch=0,net,progress=1,rotation=0,flat=false,zoom=1,pan=[0,0],colored=false,white=false}=settings;
     const frame=canvasFrame(canvas);
     if(!frame) return;
     const {w,h,ctx}=frame;
@@ -243,7 +243,7 @@
     const shape=s.faces.map(face=>({
       n:f.normal(s.groups[face.group]),
       points:face.corners.map(p=>toView(project(face.group,p))),
-      tint:colored?tints.get(face.axis):paper,
+      tint:white?[1,1,1]:colored?tints.get(face.axis):paper,
     }));
     const extents=shape.flatMap(face=>face.points);
     const [x0,y0,x1,y1]=G.box2(extents);
