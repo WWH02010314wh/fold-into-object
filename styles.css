@@ -40,6 +40,12 @@ h1>span {color:var(--accent);padding-left:.12em}
 .outline-button {padding:8px 14px;font-size:14px;background:var(--sheet)}
 .outline-button span {margin-inline-start:4px;color:var(--accent);font-variant-numeric:tabular-nums}
 .small-button {font-size:12px;padding:6px 10px;background:#fffdf7;min-height:34px}
+.paper-toggle {display:inline-flex;align-items:center;gap:6px;font-size:13px;padding-inline:12px}
+.paper-toggle::before {content:"";width:13px;height:13px;border:1px solid #918676;border-radius:3px;background:#f1e7d1}
+.paper-toggle[aria-pressed="true"] {background:var(--soft);border-color:#698375}
+.paper-toggle[aria-pressed="true"]::before {
+  background:linear-gradient(135deg,#94b8ae 0 33%,#e3c986 33% 62%,#afc7df 62%);border-color:#698375
+}
 .outline-button:hover,.small-button:hover,.arrow-button:hover:not(:disabled) {border-color:#829186;background:#fcfaf2}
 
 
@@ -116,7 +122,7 @@ dialog::backdrop {background:#162e27a3}
 .viewer-head {padding:10px 14px}
 .viewer-nav,.inspection-tools,.zoom-controls,.viewer-tabs {display:flex;align-items:center;gap:6px}
 .close-viewer {margin-left:3px}
-.viewer-tabs {padding:5px 12px 7px}
+.viewer-toolbar {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 12px 7px}
 .viewer-tabs button {min-height:35px;padding:5px 12px;border-radius:5px;font-size:13px;font-weight:650}
 .viewer-tabs button[aria-pressed="true"] {background:var(--green);color:#fff}
 #fold-panel>.fold-tools {justify-content:flex-end;padding:0 12px 7px}

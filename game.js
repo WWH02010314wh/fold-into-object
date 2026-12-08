@@ -16,6 +16,8 @@
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   const foldCanvas=els['fold-canvas'];
   const scrub=els['fold-range'];
+  const colorButtons=[...document.querySelectorAll('[data-paper-color]')];
+  let colored=false;
   let index=0,current=questions[0],mode='net';
   let zoom=1,netYaw=0,netPitch=0,pan=[0,0];
   const pointers=new Map();
@@ -47,7 +49,7 @@
   });
   function renderBoard(){
     for(const {question,canvas} of tiles){
-      V.drawNet(canvas,V.surface(question.model,question.net.mode),question.net);
+      V.drawNet(canvas,V.surface(question.model,question.net.mode),question.net,{colored});
     }
   }
   let rotation=0,foldRotation=0,progress=0,yaw=0,pitch=0,drag=null,frame=0;
@@ -55,15 +57,25 @@
   function surface(){return V.surface(current.model,current.net.mode);}
   function renderNet(){
     if(!viewer.open||mode!=='net') return;
-    if(netYaw===0&&netPitch===0) V.drawNet(netCanvas,surface(),current.net,rotation,zoom,pan);
-    else V.drawModel(netCanvas,surface(),{yaw:netYaw,pitch:netPitch,net:current.net,progress:0,rotation,flat:true,zoom,pan});
+    if(netYaw===0&&netPitch===0) V.drawNet(netCanvas,surface(),current.net,{rotation,zoom,pan,colored});
+    else V.drawModel(netCanvas,surface(),{yaw:netYaw,pitch:netPitch,net:current.net,progress:0,rotation,flat:true,zoom,pan,colored});
   }
   function renderFold(){
     if(!viewer.open||mode!=='fold') return;
-    if(progress===0) V.drawNet(foldCanvas,surface(),current.net,foldRotation);
+    if(progress===0) V.drawNet(foldCanvas,surface(),current.net,{rotation:foldRotation,colored});
     else V.drawModel(foldCanvas,surface(),{
-      yaw,pitch,net:current.net,progress,rotation:foldRotation,
+      yaw,pitch,net:current.net,progress,rotation:foldRotation,colored,
     });
+  }
+  function toggleColor(){
+    colored=!colored;
+    for(const button of colorButtons){
+      button.setAttribute('aria-pressed',String(colored));
+      button.title=colored?'切回裸色':'按面片上色';
+    }
+    renderBoard();
+    renderNet();
+    renderFold();
   }
   function syncPlayback(){
     const percent=progress===1?100:Math.min(99,Math.floor(progress*100));
@@ -303,6 +315,7 @@
   viewObserver.observe(foldCanvas);
   const boardObserver=new ResizeObserver(renderBoard);
   boardObserver.observe(els['board-grid']);
+  for(const button of colorButtons) button.addEventListener('click',toggleColor);
   els['board-count'].textContent=allSheets.length+' 张';
   renderBoard();
 })();

@@ -5,6 +5,8 @@
   const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
   const css=c=>'rgb('+c.map(v=>Math.round(v*255)).join(',')+')';
   const paper=rgb(FoldModels.paperColor);
+  const tints=new Map(G.axes.map((axis,i)=>
+    [axis,rgb(['#94b8ae','#cd9c82','#e3c986','#b6b3d2','#afc7df','#c6cc9d'][i])]));
   const shadow=rgb('#51493e');
   const outline='#4e483f';
   const crease='#62594e';
@@ -43,7 +45,7 @@
     const size=rotation%2?[t-b,r-l]:[r-l,t-b];
     return {cx:(l+r)/2,cy:(b+t)/2,pad,rotation,scale:fit(...size)};
   }
-  function drawNet(canvas,s,net,rotation=0,zoom=1,pan=[0,0]){
+  function drawNet(canvas,s,net,{rotation=0,zoom=1,pan=[0,0],colored=false}={}){
     const frame=canvasFrame(canvas);
     if(!frame) return;
     const {ctx,w,h}=frame, layout=flatLayout(s,net,w,h,rotation);
@@ -54,10 +56,13 @@
       return [w/2+u*scale+pan[0],h/2-v*scale+pan[1]];
     };
     const facePoint=(id,p)=>transform(G.point2(s.groups[id],net.p[id],p));
-    ctx.beginPath();
-    for(const face of s.faces) trace(ctx,face.corners.map(p=>facePoint(face.group,p)));
-    ctx.fillStyle=css(paper);
-    ctx.fill();
+    const fills=colored?G.axes.map(axis=>[tints.get(axis),s.faces.filter(face=>face.axis===axis)]):[[paper,s.faces]];
+    for(const [ink,faces] of fills){
+      ctx.beginPath();
+      for(const face of faces) trace(ctx,face.corners.map(p=>facePoint(face.group,p)));
+      ctx.fillStyle=css(ink);
+      ctx.fill();
+    }
     const paths={cut:[],ridge:[],valley:[]};
     for(const edge of s.edges){
       const type=G.seamType(s,net,edge);
@@ -218,7 +223,7 @@
   }
 
   function drawModel(canvas,s,settings={}){
-    const {yaw=0,pitch=0,net,progress=1,rotation=0,flat=false,zoom=1,pan=[0,0]}=settings;
+    const {yaw=0,pitch=0,net,progress=1,rotation=0,flat=false,zoom=1,pan=[0,0],colored=false}=settings;
     const frame=canvasFrame(canvas);
     if(!frame) return;
     const {w,h,ctx}=frame;
@@ -238,6 +243,7 @@
     const shape=s.faces.map(face=>({
       n:f.normal(s.groups[face.group]),
       points:face.corners.map(p=>toView(project(face.group,p))),
+      tint:colored?tints.get(face.axis):paper,
     }));
     const extents=shape.flatMap(face=>face.points);
     const [x0,y0,x1,y1]=G.box2(extents);
@@ -264,8 +270,8 @@
       const facing=G.dot(direction,face.n);
       const illumination=G.dot(facing>=0?face.n:G.mul(face.n,-1),light);
       const brightness=.04+illumination*.41;
-      const shaded=brightness>0?mix(paper,[1,1,1],brightness):mix(paper,shadow,-brightness);
-      const c=mix(paper,shaded,Math.min(1,progress*2));
+      const shaded=brightness>0?mix(face.tint,[1,1,1],brightness):mix(face.tint,shadow,-brightness);
+      const c=mix(face.tint,shaded,Math.min(1,progress*2));
       const points=face.points.map(toPixel);
       polys.push({points,c,depth:points.reduce((sum,p)=>sum+p[2],0)/points.length});
     }
@@ -290,7 +296,8 @@
           if(facing<=0&&!highlighted&&!flat) continue;
           const offset=G.mul(normal,facing<0?-.018:.018);
           const [a,b]=[edge.a,edge.b].map(p=>toPixel(toView(G.add(project(face.group,p),offset))));
-          const c=highlighted?activeCrease:mix(paper,type==='cut'?cutInk:creaseInk,Math.min(1,(.78-progress)/.42));
+          const tint=colored?tints.get(face.axis):paper;
+          const c=highlighted?activeCrease:mix(tint,type==='cut'?cutInk:creaseInk,Math.min(1,(.78-progress)/.42));
           if(type==='cut') lines.push({a,b,c});
           else if(highlighted){
             const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy)||1;

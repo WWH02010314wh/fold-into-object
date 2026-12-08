@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f2e8">
   <title>折面成物 · S14 程序题</title>
-  <link rel="stylesheet" href="styles.css?v=paper">
+  <link rel="stylesheet" href="styles.css?v=color-toggle">
   <script defer src="models.js?v=paper"></script>
   <script defer src="geometry.js?v=paper"></script>
   <script defer src="bank.js?v=paper"></script>
-  <script defer src="view.js?v=paper"></script>
-  <script defer src="game.js?v=paper"></script>
+  <script defer src="view.js?v=color-toggle"></script>
+  <script defer src="game.js?v=color-toggle"></script>
 </head>
 <body>
   <header class="site-head">
@@ -25,6 +25,7 @@
         <h1 id="title">折面成物<span aria-hidden="true">.</span></h1>
         <p>展开图总览 <span aria-hidden="true">·</span> <span id="board-count">49 张</span></p>
       </div>
+      <button type="button" class="small-button paper-toggle" data-paper-color aria-pressed="false">上色</button>
     </section>
     <section class="board" aria-label="展开图总览">
       <div class="board-grid" id="board-grid"></div>
@@ -41,9 +42,12 @@
         <form method="dialog"><button class="arrow-button close-viewer" aria-label="关闭大图" value="close">×</button></form>
       </div>
     </div>
-    <div class="viewer-tabs" aria-label="大图显示内容">
-      <button type="button" id="show-net" aria-pressed="true" autofocus>展开图</button>
-      <button type="button" id="show-fold" aria-pressed="false">折叠验证</button>
+    <div class="viewer-toolbar">
+      <div class="viewer-tabs" aria-label="大图显示内容">
+        <button type="button" id="show-net" aria-pressed="true" autofocus>展开图</button>
+        <button type="button" id="show-fold" aria-pressed="false">折叠验证</button>
+      </div>
+      <button type="button" class="small-button paper-toggle" data-paper-color aria-pressed="false">上色</button>
     </div>
     <div class="viewer-body">
       <section id="net-panel" aria-label="旋转展开图">
