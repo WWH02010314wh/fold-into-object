@@ -28,7 +28,7 @@
 <p id="answer-label"></p>
 <canvas id="answer-net" aria-label="本组正确展开图"></canvas>
 </details>
-<section class="card" id="result" hidden><h2 id="verdict" tabindex="-1"></h2><p>左边是目标白模的展开过程，右边是你提交的展开图。</p><div class="boards"><div><h3>目标白模</h3><canvas id="solution" aria-label="目标白模展开"></canvas></div><div><h3>你提交的展开图</h3><canvas id="picked" aria-label="选手提交的展开图"></canvas><div class="controls" id="wrong-actions" hidden><button id="fold-picked">折起我选的图</button><button id="compare-picked">叠加对比两张图</button></div><div id="picked-orbit-controls" class="controls" hidden><span>拖动模型或用方向键旋转</span><button id="reset-picked-view">复位视角</button></div><p id="picked-status" aria-live="polite"></p></div></div><div class="controls"><button id="play">重播拆解</button><input id="progress" type="range" min="0" max="100" value="0" aria-label="拆解进度"></div><section id="comparison" hidden><h3 id="compare-title">展开图叠加</h3><div class="compare-key"><span class="target-key">蓝色：目标展开图</span><span class="selected-key">橙色：所选展开图</span></div><div class="compare-stage"><canvas id="compare-target" aria-label="目标展开图"></canvas><canvas id="compare-selection" aria-label="叠加的所选展开图"></canvas></div></section></section>
+<section class="card" id="result" hidden><h2 id="verdict" tabindex="-1"></h2><p>左边是目标白模的展开过程，右边是你提交的展开图。</p><div class="boards"><div><h3>目标白模</h3><canvas id="solution" aria-label="目标白模展开"></canvas></div><div><h3>你提交的展开图</h3><div id="picked-orbit-controls" class="controls" aria-label="旋转所选模型"><button data-turn="-0.35,0" disabled>向左转</button><button data-turn="0.35,0" disabled>向右转</button><button data-turn="0,0.35" disabled>看顶部</button><button data-turn="0,-0.35" disabled>看底部</button><button id="reset-picked-view" disabled>复位视角</button></div><p id="picked-orbit-hint">折叠完成后，可拖动模型或使用上方按钮。</p><canvas id="picked" aria-label="选手提交的展开图"></canvas><div class="controls" id="wrong-actions" hidden><button id="fold-picked">折起我选的图</button><button id="compare-picked">叠加对比两张图</button></div><p id="picked-status" aria-live="polite"></p></div></div><div class="controls"><button id="play">重播拆解</button><input id="progress" type="range" min="0" max="100" value="0" aria-label="拆解进度"></div><section id="comparison" hidden><h3 id="compare-title">展开图叠加</h3><div class="compare-key"><span class="target-key">蓝色：目标展开图</span><span class="selected-key">橙色：所选展开图</span></div><div class="compare-stage"><canvas id="compare-target" aria-label="目标展开图"></canvas><canvas id="compare-selection" aria-label="叠加的所选展开图"></canvas></div></section></section>
 <dialog id="preview"><h2 id="preview-title"></h2><canvas id="detail" aria-label="展开图大图"></canvas><div class="controls"><button id="rotate">旋转 90°</button><button class="primary" id="choose">选择这张图</button><form method="dialog"><button>关闭</button></form></div></dialog>
 </main>
 <script>
@@ -41,7 +41,7 @@ document.addEventListener('DOMContentLoaded', () => {
   el('target-title').textContent = '第 ' + group + ' 组 · 白模目标';
   for (let index = 1; index <= groupTargets.length; index++) {
     const link = document.createElement('a');
-    link.href = '?group=' + index;
+    link.href = '?v=orbit-controls&group=' + index;
     link.textContent = '第 ' + index + ' 组';
     if (group === index) link.setAttribute('aria-current', 'page');
     el('groups').append(link);
@@ -211,11 +211,20 @@ document.addEventListener('DOMContentLoaded', () => {
     pickedYaw = pickedPitch = 0;
     renderPicked();
   };
+  const orbitButtons = [...el('picked-orbit-controls').querySelectorAll('button')];
+  for (const button of orbitButtons) {
+    if (button.dataset.turn) {
+      button.onclick = () => turnPicked(...button.dataset.turn.split(',').map(Number));
+    }
+  }
   function setPickedOrbit(enabled) {
     pickedCanvas.classList.toggle('orbit', enabled);
     pickedCanvas.tabIndex = enabled ? 0 : -1;
     pickedCanvas.setAttribute('aria-label', enabled ? '所选立体模型，可拖动或用方向键旋转' : '选手提交的展开图');
-    el('picked-orbit-controls').hidden = !enabled;
+    for (const button of orbitButtons) button.disabled = !enabled;
+    el('picked-orbit-hint').textContent = enabled
+      ? '可以拖动模型，也可以用上方按钮或方向键旋转。'
+      : '折叠完成后，可拖动模型或使用上方按钮。';
   }
   function renderComparison() {
     if (el('comparison').hidden) return;
