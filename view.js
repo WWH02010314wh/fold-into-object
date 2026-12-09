@@ -45,22 +45,22 @@
     const size=rotation%2?[t-b,r-l]:[r-l,t-b];
     return {cx:(l+r)/2,cy:(b+t)/2,pad,rotation,scale:fit(...size)};
   }
-  function drawNet(canvas,s,net,{rotation=0,zoom=1,pan=[0,0],colored=false}={}){
+  function drawNet(canvas,s,net,{rotation=0,zoom=1,pan=[0,0],colored=false,white=false,comparison,reference}={}){
     const frame=canvasFrame(canvas);
     if(!frame) return;
     const {ctx,w,h}=frame, layout=flatLayout(s,net,w,h,rotation);
     const {cx,cy}=layout;
-    const scale=layout.scale*zoom;
+    const scale=Math.min(layout.scale,reference ? flatLayout(reference.surface,reference.net,w,h,rotation).scale : Infinity)*zoom;
     const transform=([x,y])=>{
       const [u,v]=[[x-cx,y-cy],[cy-y,x-cx],[cx-x,cy-y],[y-cy,cx-x]][layout.rotation];
       return [w/2+u*scale+pan[0],h/2-v*scale+pan[1]];
     };
     const facePoint=(id,p)=>transform(G.point2(s.groups[id],net.p[id],p));
-    const fills=colored?G.axes.map(axis=>[tints.get(axis),s.faces.filter(face=>face.axis===axis)]):[[paper,s.faces]];
+    const fills=colored?G.axes.map(axis=>[tints.get(axis),s.faces.filter(face=>face.axis===axis)]):[[white?[1,1,1]:paper,s.faces]];
     for(const [ink,faces] of fills){
       ctx.beginPath();
       for(const face of faces) trace(ctx,face.corners.map(p=>facePoint(face.group,p)));
-      ctx.fillStyle=css(ink);
+      ctx.fillStyle=comparison ? comparison.fill : css(ink);
       ctx.fill();
     }
     const paths={cut:[],ridge:[],valley:[]};
@@ -99,11 +99,12 @@
     }
     ctx.lineJoin='round';
     for(const [type,ink,dash,width] of lineRules){
-      ctx.strokeStyle=ink;
+      ctx.strokeStyle=comparison ? comparison.stroke : white && type!=='cut' ? (type==='ridge'?'#086980':'#8c4d00') : ink;
+      const length=joinLines(paths[type]);
       ctx.setLineDash(dash);
       ctx.lineWidth=width;
       ctx.beginPath();
-      for(const [a,b] of joinLines(paths[type])){
+      for(const [a,b] of length){
         ctx.moveTo(...a);
         ctx.lineTo(...b);
       }
